@@ -2,11 +2,11 @@
 (() => {
     const banks = [
         { id: 'bocom', name: '交通银行', hosts: ['apply.95559.com.cn'], url: 'https://apply.95559.com.cn/personbank/commemorativeOrderCoins/index.html#/order' },
-        { id: 'boc', name: '中国银行', hosts: ['cmcoins.boc.cn'], url: 'https://cmcoins.boc.cn/BOC15_CoinSeller/welcome.html', fields: { userName: ['#txtName'], idCard: ['#txtIdNo', '#saveCardNo'], phone: ['#txtMobile'] } },
+        { id: 'boc', name: '中国银行', hosts: ['cmcoins.boc.cn'], url: 'https://cmcoins.boc.cn/BOC15_CoinSeller/welcome.html', fields: { userName: ['#txtName', '[id^="txt_name_"]'], idCard: ['#txtIdNo', '#saveCardNo', '[id^="txt_identitynumber_"]'], phone: ['#txtMobile', '[id^="txt_mobile_"]'], appointmentBranch: ['#dept_name'] } },
         { id: 'abc', name: '农业银行', hosts: ['eapply.abchina.com'], url: 'https://eapply.abchina.com/coin/coin/CoinIssuesDistribution?typeid=202307' },
         { id: 'icbc', name: '工商银行', hosts: ['static.jnb.icbc.com.cn', 'jnb.icbc.com.cn'], url: 'https://static.jnb.icbc.com.cn/ICBC/ICBCCOIN/roccentryPC.html' },
         { id: 'ccb', name: '建设银行', hosts: ['ccb.com', 'www.ccb.com', 'jinianbi.ccb.com', 'jinianbi.ccb.cn'], url: 'https://ccb.com/cn/jnb/subject/index.html', fields: { userName: ['#USR_NM', '#CST_NM'], idCard: ['#CRDT_NO'], phone: ['#MBLPH_NO', '#MBL_NO'], province: ['#Prov_Cd'], city: ['#City_Cd'], district: ['#CntyAndDstc_Cd'], appointmentQuantity: ['#BOOKING_NUM'], appointmentBranch: ['#xzwd'] } },
-        { id: 'hxb', name: '华夏银行', hosts: ['mcm.hxb.com.cn', 'jnb.hxb.com.cn'], url: 'https://mcm.hxb.com.cn/p/coin/coinHomeWeb.html?publish_channel_id=006', fields: { province: ['#province'], city: ['#city'], district: ['#area'] } },
+        { id: 'hxb', name: '华夏银行', hosts: ['mcm.hxb.com.cn', 'jnb.hxb.com.cn'], url: 'https://jnb.hxb.com.cn/zjyw/p/index.html?publish_channel_id=006', fields: { province: ['#province'], city: ['#city'], district: ['#area'] } },
         { id: 'psbc', name: '邮储银行', hosts: ['pbank.psbc.com'], url: 'https://pbank.psbc.com/perbank/commemorativeCoinMake.gate', fields: { userName: ['#oppAcNme'], idCard: ['#credNumTemp'], phone: ['#mblph_no'] } },
         { id: 'spdb', name: '浦发银行', hosts: ['wap0.spdb.com.cn'], url: 'https://wap0.spdb.com.cn/mspmk-cli-coinrsv/CoinHome' },
         { id: 'suzhou', name: '苏州银行', hosts: ['upbp.startbank.com.cn'], url: 'https://upbp.startbank.com.cn/rvccPC/JNB/index.html?channel=07#' },
@@ -34,7 +34,7 @@
         }
         result.idCard = result.idCard.toUpperCase();
         if (!result.userName || !/^(\d{15}|\d{17}[\dX])$/.test(result.idCard) || !/^1[3-9]\d{9}$/.test(result.phone)) return null;
-        if (result.appointmentQuantity && !/^(?:[1-9]\d?|100)$/.test(result.appointmentQuantity)) return null;
+        if (result.appointmentQuantity && !/^(?:10|[1-9])$/.test(result.appointmentQuantity)) return null;
         return result;
     }
     globalThis.CoinBanks = { banks, labels, bankForUrl, normalizeInfo };

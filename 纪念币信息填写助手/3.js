@@ -206,8 +206,8 @@ function validateInfo(info) {
     
     if (info.appointmentQuantity) {
         const quantity = parseInt(info.appointmentQuantity);
-        if (isNaN(quantity) || quantity < 1 || quantity > 100) {
-            showNotification('预约数量必须是1-100之间的数字', 'error');
+        if (isNaN(quantity) || quantity < 1 || quantity > 10) {
+            showNotification('预约数量必须是1-10之间的数字', 'error');
             return false;
         }
     }

@@ -73,15 +73,14 @@
             const el = doc.querySelector(field === 'city' ? 'input[placeholder="请选择分行"]' : 'input[placeholder="请选择支行"]');
             if (visible(el)) return { el };
         }
-        if (bank?.id === 'abc' && ['province', 'city', 'district', 'appointmentBranch'].includes(field)) {
-            const chain = [...doc.querySelectorAll('.el-table__body-wrapper input[placeholder="请选择兑换网点"]')].filter(visible);
-            if (chain.length) {
-                const el = chain[['province', 'city', 'district', 'appointmentBranch'].indexOf(field)];
-                return el ? { el } : { status: 'missing' };
-            }
+        if (bank?.id === 'abc' && field === 'appointmentBranch') {
+            // 农行本批次为单个「请选择兑换网点」下拉（可搜索），不再有省/市/区/网点四级下拉。
+            const el = doc.querySelector('input[placeholder="请选择兑换网点"]');
+            if (visible(el)) return { el };
         }
         if (bank?.id === 'boc' && ['province', 'city', 'district'].includes(field)) {
-            const el = doc.querySelector({ province: '#sel_province', city: '#sel_city', district: '#sel_county_0826' }[field]);
+            // 中行网点弹窗里的省市县是 .sel 自定义控件，id 为 sel_province / sel_city / sel_county_0826（区县 id 每批次带后缀）
+            const el = doc.querySelector({ province: '[id^="sel_province"]', city: '[id^="sel_city"]', district: '[id^="sel_county"]' }[field]);
             if (visible(el)) return { el };
         }
         if (bank?.id === 'psbc' && ['province', 'city', 'district', 'appointmentBranch'].includes(field)) {
@@ -104,6 +103,13 @@
                 if (!box) return { status: 'missing' };
                 return { el: box.querySelector('.el-select__wrapper') || box };
             }
+        }
+        if (bank?.id === 'ccb' && ['province', 'city', 'district'].includes(field)) {
+            // 建行的原生 <select> 被 opacity:0 隐藏（上面盖 .cur_select 显示文字），visible() 会判不可见。
+            // 但只要是有真实尺寸的 SELECT，就该按原生 select 填：设 value + change 会触发页面级联 getProv_Cd/getCity_Cd。
+            const map = { province: '#Prov_Cd', city: '#City_Cd', district: '#CntyAndDstc_Cd' };
+            const el = doc.querySelector(map[field]);
+            if (el && el.tagName === 'SELECT' && el.getBoundingClientRect().width > 0) return { el };
         }
         const scored = [];
         for (const el of doc.querySelectorAll(controls)) {
@@ -164,7 +170,7 @@
         return ok;
     }
     function matching(options, value, field) {
-        const available = options.filter(o => !o.disabled && o.getAttribute('aria-disabled') !== 'true' && !o.classList.contains('is-disabled') && !o.closest('optgroup[disabled]') && clean(o.textContent) && !/^(请选择|选择|全部|不限|无$)/.test(clean(o.textContent)));
+        const available = options.filter(o => !o.disabled && o.getAttribute('aria-disabled') !== 'true' && !o.classList.contains('is-disabled') && !o.classList.contains('disable') && !o.classList.contains('disabled') && !o.closest('optgroup[disabled]') && clean(o.textContent) && !/^(请选择|选择|全部|不限|无$)/.test(clean(o.textContent)));
         let matches = available.filter(o => clean(o.textContent) === clean(value));
         if (!matches.length) matches = available.filter(o => o.value && String(o.value) === value);
         if (!matches.length && ['province', 'city'].includes(field)) matches = available.filter(o => regionName(o.textContent) === regionName(value));
@@ -289,20 +295,29 @@
             await delay(80);
         }
         if (!keyboard) return false;
-        const clearKey = [...keyboard.querySelectorAll('.sn-keyboard__btn')].find(e => e.textContent.trim() === '清空');
+        // 浦发键盘按键标识随版本变化：早期用文本（清空/确定/数字），近期改用 role 属性（数字 ONE~ZERO、退格 delete、清空 icx）。
+        // 同时兼容文本与 role 两种方式，避免按键找不到导致身份证/手机/数量填不上。
+        const ROLE_DIGITS = { ONE: '1', TWO: '2', THREE: '3', FOUR: '4', FIVE: '5', SIX: '6', SEVEN: '7', EIGHT: '8', NINE: '9', ZERO: '0' };
+        const buttons = () => [...keyboard.querySelectorAll('.sn-keyboard__btn')];
+        const keyText = e => (e.textContent || '').trim();
+        const keyRole = e => (e.getAttribute('role') || '').trim();
+        const findKey = match => buttons().find(match);
+        const clearKey = findKey(e => keyText(e) === '清空' || /^(icx|clear)$/i.test(keyRole(e)) || /清空|clear/i.test(keyText(e)));
         if (current(el) && clearKey) { tap(clearKey); await delay(30); }
+        const backspace = findKey(e => e.matches('.sn-keyboard__btn--delete') || /delete/i.test(keyRole(e)) || /delete|退格|删除|backspace/i.test((e.getAttribute('aria-label') || '') + keyText(e)));
         for (let i = current(el).length; i > 0 && !cancelled(); i--) {
-            tap(keyboard.querySelector('.sn-keyboard__btn--delete')); await delay(20);
+            if (!backspace) break;
+            tap(backspace); await delay(20);
         }
         if (current(el)) return false;
         for (const char of value) {
             if (cancelled()) return false;
-            const keys = [...keyboard.querySelectorAll('.sn-keyboard__btn')].filter(e => e.textContent.trim() === char);
+            const keys = buttons().filter(e => keyText(e) === char || ROLE_DIGITS[keyRole(e)] === char || keyRole(e) === char);
             if (keys.length !== 1) return false;
             tap(keys[0]); await delay(25);
         }
         // Close/confirm only this keyboard, never a form's confirmation button.
-        const confirm = [...keyboard.querySelectorAll('.sn-keyboard__btn')].find(e => e.textContent.trim() === '确定');
+        const confirm = findKey(e => /确定|确认/.test(keyText(e)));
         if (confirm) tap(confirm);
         closeKeyboard(keyboard);
         el.blur();
@@ -396,10 +411,15 @@
             if (spdbWheel && ['province', 'district'].includes(field)) { result.status = 'not-applicable'; continue; }
             // These current bank forms do not expose province/district controls.
             if (bank.id === 'hsbank' && ['province', 'district'].includes(field) && !candidates(doc, field, bank).el) { result.status = 'not-applicable'; continue; }
-            if (bank.id === 'boc' && ['province', 'city', 'district'].includes(field) && !visible(doc.querySelector('#sel_province'))) {
-                const branch = doc.querySelector('#dept_name');
-                const opener = [...(branch?.closest('li')?.querySelectorAll('a') || [])].find(a => clean(a.textContent) === '选择网点');
-                if (opener && !(options.emptyOnly && branch.value)) { safeClick(opener); await delay(200); }
+            if (bank.id === 'abc' && ['province', 'city', 'district'].includes(field) && !candidates(doc, field, bank).el) { result.status = 'not-applicable'; continue; }
+            if (bank.id === 'boc' && ['province', 'city', 'district'].includes(field)) {
+                // 省市县是「选择网点」弹窗里的 .sel 自定义控件，先把弹窗打开
+                if (!visible(doc.querySelector('[id^="sel_province"]'))) {
+                    const branch = doc.querySelector('#dept_name');
+                    const opener = [...(branch?.closest('li')?.querySelectorAll('a') || [])].find(a => clean(a.textContent) === '选择网点');
+                    if (opener && !(options.emptyOnly && branch.value)) { safeClick(opener); await delay(300); }
+                }
+                if (!visible(doc.querySelector('[id^="sel_province"]'))) { result.status = 'not-applicable'; continue; }
             }
             const dependent = ['province', 'city', 'district', 'appointmentBranch'].includes(field);
             if (dependent && dependencyFailed) { result.status = 'blocked'; continue; }

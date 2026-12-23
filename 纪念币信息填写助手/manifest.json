@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "纪念币信息填写助手 - DYexb原创开发",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "快速填写纪念币预约表单的 Chrome 扩展 - 严禁商业用途和付费交易 - 版权归DYexb所有",
   "icons": {
     "16": "icon16.png",
